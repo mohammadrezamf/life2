@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="مسیر من" />
+  <meta name="description" content="اپلیکیشن مدیریت کارهای روزانه، اهداف سالانه، اولویت‌بندی و نمودار پیشرفت" />
+
+  <title>مسیر من | برنامه‌ریزی روزانه و اهداف سالانه</title>
+
+  <!-- فونت فارسی وزیرمتن از گوگل فونت -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Vazirmatn', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            slatebg: '#0f172a',
+            cardbg: '#1e293b',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Chart.js برای نمودارهای پیشرفت -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- آیکون درون‌خطی برای PWA -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230f172a'/%3E%3Ccircle cx='50' cy='50' r='34' fill='none' stroke='%2338bdf8' stroke-width='8'/%3E%3Cpath d='M35 52 L46 63 L67 39' fill='none' stroke='%2322c55e' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Vazirmatn', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      overscroll-behavior-y: none;
+    }
+    /* اسکرول‌بار ظریف */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 999px;
+    }
+    /* انیمیشن تیک زدن کار */
+    @keyframes popCheck {
+      0% { transform: scale(0.85); }
+      50% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+    .animate-pop {
+      animation: popCheck 0.25s ease-out;
+    }
+    /* مخفی کردن اسکرول افقی چیپ‌ها */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* فضای امن پایین برای گوشی‌های دارای نوار ناوبری */
+    .pb-safe {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0f172a] text-slate-100 selection:bg-sky-500/30">
+
+  <!-- کانتینر اصلی شبیه اپلیکیشن موبایل -->
+  <div class="max-w-lg mx-auto min-h-screen flex flex-col relative pb-24">
+
+    <!-- هدر بالا -->
+    <header class="sticky top-0 z-30 bg-[#0f172a]/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3.5 flex items-center justify-between">
+      <div>
+        <h1 id="headerTitle" class="text-lg font-extrabold tracking-tight text-white">برنامه امروز</h1>
+        <p id="headerDate" class="text-xs text-slate-400 mt-0.5"></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="syncBadge" class="hidden text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">متصل به شیت</span>
+        <button id="quickAddBtn" onclick="openTaskModal()" class="w-10 h-10 rounded-2xl bg-sky-500 hover:bg-sky-400 active:scale-95 transition flex items-center justify-center text-slate-950 shadow-lg shadow-sky-500/20" aria-label="افزودن کار جدید">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- محتوای تب‌ها -->
+    <main class="flex-1 px-4 pt-4 space-y-4">
+
+      <!-- ==================== تب ۱: امروز ==================== -->
+      <section id="tab-today" class="tab-section space-y-4">
+        <!-- کارت خلاصه پیشرفت امروز -->
+        <div class="bg-[#1e293b] rounded-3xl p-4 border border-slate-700/60 shadow-lg flex items-center justify-between gap-4">
+          <div class="flex-1">
+            <p class="text-xs text-sky-400 font-semibold mb-1">پیشرفت امروز</p>
+            <h2 id="todaySummaryText" class="text-base font-bold text-white">۰ از ۰ کار انجام شده</h2>
+            <p id="todayMotivation" class="text-xs text-slate-400 mt-1">قدم‌های کوچک امروز، تارگت‌های آخر سالت رو می‌سازه.</p>
+          </div>
+          <!-- حلقه پیشرفت -->
+          <div class="relative w-16 h-16 shrink-0 flex items-center justify-center">
+            <svg class="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+              <circle cx="32" cy="32" r="26" fill="none" stroke="#334155" stroke-width="6"></circle>
+              <circle id="todayRing" cx="32" cy="32" r="26" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36" class="transition-all duration-500"></circle>
+            </svg>
+            <span id="todayPercent" class="absolute text-xs font-extrabold text-white">۰٪</span>
+          </div>
+        </div>
+
+        <!-- فیلترها بر اساس اولویت -->
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+          <button onclick="setPriorityFilter('all')" data-pfilter="all" class="pfilter-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-slate-950 transition">همه اولویت‌ها</button>
+          <button onclick="setPriorityFilter('high')" data-pfilter="high" class="pfilter-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#1e293b] text-slate-300 border border-slate-700/70 transition">🔴 فوری</button>
+          <button onclick="setPriorityFilter('medium')" data-pfilter="medium" class="pfilter-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#1e293b] text-slate-300 border border-slate-700/70 transition">🟡 مهم</button>
+          <button onclick="setPriorityFilter('low')" data-pfilter="low" class="pfilter-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#1e293b] text-slate-300 border border-slate-700/70 transition">🟢 عادی</button>
+        </div>
+
+        <!-- فیلتر بر اساس هدف سالانه -->
+        <div id="goalFilterChips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <!-- به صورت داینامیک پر می‌شود -->
+        </div>
+
+        <!-- لیست کارهای روزانه -->
+        <div id="tasksList" class="space-y-2.5">
+          <!-- کارت‌های کارها -->
+        </div>
+      </section>
+
+      <!-- ==================== تب ۲: اهداف سال ==================== -->
+      <section id="tab-goals" class="tab-section hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-slate-200">تارگت‌های تا پایان سال</h2>
+            <p id="daysLeftText" class="text-xs text-slate-400 mt-0.5"></p>
+          </div>
+          <button onclick="openGoalModal()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-xs font-bold transition shadow-md shadow-emerald-500/20">
+            + هدف جدید
+          </button>
+        </div>
+
+        <div id="goalsList" class="space-y-3">
+          <!-- کارت‌های اهداف سالانه -->
+        </div>
+      </section>
+
+      <!-- ==================== تب ۳: نمودارها ==================== -->
+      <section id="tab-charts" class="tab-section hidden space-y-4">
+        <!-- نمودار پیشرفت کل سال -->
+        <div class="bg-[#1e293b] rounded-3xl p-4 border border-slate-700/60">
+          <h3 class="text-sm font-bold text-white mb-3">پیشرفت کلی اهداف سال</h3>
+          <div class="relative h-52 flex items-center justify-center">
+            <canvas id="overallChart"></canvas>
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span id="overallChartPct" class="text-2xl font-extrabold text-sky-400">۰٪</span>
+              <span class="text-[11px] text-slate-400">میانگین کل</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- نمودار مقایسه درصد پیشرفت هر هدف -->
+        <div class="bg-[#1e293b] rounded-3xl p-4 border border-slate-700/60">
+          <h3 class="text-sm font-bold text-white mb-3">مقایسه پیشرفت تارگت‌ها (درصد)</h3>
+          <div class="relative h-60">
+            <canvas id="goalsBarChart"></canvas>
+          </div>
+        </div>
+
+        <!-- نمودار فعالیت ۷ روز اخیر -->
+        <div class="bg-[#1e293b] rounded-3xl p-4 border border-slate-700/60">
+          <h3 class="text-sm font-bold text-white mb-3">فعالیت ۷ روز گذشته (کارهای انجام‌شده)</h3>
+          <div class="relative h-52">
+            <canvas id="weeklyChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== تب ۴: تنظیمات و همگام‌سازی ==================== -->
+      <section id="tab-settings" class="tab-section hidden space-y-4">
+
+        <!-- بخش یادآوری روزانه -->
+        <div class="bg-[#1e293b] rounded-3xl p-4 border border-slate-700/60 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-white">🔔 یادآوری روزانه</h3>
+              <p class="text-xs text-slate-400 mt-0.5">در ساعت مشخص، نوتیفیکیشن یادآوری دریافت کن</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="reminderEnabled" onchange="saveReminderSettings()" class="sr-only peer" />
+              <div class="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:bg-sky-500 after:content-[''] after:absolute after:top-0.5 after:right-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:-translate-x-5"></div>
+            </label>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <label for="reminderTime" class="text-xs text-slate-300">ساعت یادآوری:</label>
+            <input type="time" id="reminderTime" onchange="saveReminderSettings()" class="bg-[#0f172a] border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500" />
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="requestNotificationPermission()" class="flex-1 py-2.5 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 border border-sky-500/30 text-xs font-bold transition">
+              فعال‌سازی مجوز نوتیفیکیشن
+            </button>
+            <button onclick="sendTestNotification()" class="py-2.5 px-3 rounded-xl bg-slate-700/70 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
+              تست یادآور
+            </button>
+          </div>
+          <p id="notifStatus" class="text-[11px] text-slate-400"></p>
+        </div>
+
+        <!-- بخش همگام‌سازی با گوگل شیت (اکسل جیمیل) -->
+        <div class="bg-[#1e293b] rounded-3xl p-4 border border-slate-700/60 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">📊 همگام‌سازی با گوگل شیت (اکسل جیمیل)</h3>
+            <p class="text-xs text-slate-400 mt-0.5">لینک Web App ساخته‌شده در Google Apps Script را اینجا وارد کن</p>
+          </div>
+
+          <input type="url" id="sheetUrlInput" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" oninput="saveSheetUrl()" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="syncPushToSheet()" class="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-xs font-bold transition">
+              ارسال به گوگل شیت
+            </button>
+            <button onclick="syncPullFromSheet()" class="py-2.5 px-3 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 text-xs font-bold transition">
+              دریافت از گوگل شیت
+            </button>
+          </div>
+          <p id="syncStatusText" class="text-[11px] text-slate-400"></p>
+
+          <!-- راهنمای سریع کد Google Apps Script -->
+          <details class="bg-[#0f172a] rounded-2xl p-3 border border-slate-800">
+            <summary class="text-xs font-semibold text-sky-400 cursor-pointer select-none">راهنمای اتصال به اکسل جیمیل (کد آماده Apps Script)</summary>
+            <div class="mt-2.5 space-y-2 text-[11px] text-slate-300 leading-relaxed">
+              <p>۱. در گوگل درایو یک Google Sheet جدید بساز.</p>
+              <p>۲. از منو وارد <b>Extensions &gt; Apps Script</b> شو و کد زیر را جایگزین کن.</p>
+              <p>۳. روی <b>Deploy &gt; New deployment &gt; Web app</b> بزن (دسترسی: Anyone) و لینک را بالا قرار بده.</p>
+              <pre id="appsScriptCode" dir="ltr" class="bg-slate-900 text-emerald-300 p-2.5 rounded-xl overflow-x-auto text-[10px] border border-slate-800">function doPost(e) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  const data = e.postData.contents;
+  sheet.getRange('A1').setValue(data);
+  sheet.getRange('A2').setValue(new Date().toISOString());
+  return ContentService.createTextOutput(JSON.stringify({status:'ok'})).setMimeType(ContentService.MimeType.JSON);
+}
+function doGet() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  const raw = sheet.getRange('A1').getValue() || '{}';
+  return ContentService.createTextOutput(raw).setMimeType(ContentService.MimeType.JSON);
+}</pre>
+              <button onclick="copyAppsScript()" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-semibold transition">
+                کپی کردن کد Apps Script
+              </button>
+            </div>
+          </details>
+        </div>
+
+        <!-- بخش خروجی اکسل و پشتیبان‌گیری -->
+        <div class="bg-[#1e293b] rounded-3xl p-4 border border-slate-700/60 space-y-2.5">
+          <h3 class="text-sm font-bold text-white">💾 خروجی و پشتیبان‌گیری آفلاین</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="exportCSV()" class="py-2.5 px-3 rounded-xl bg-slate-700/80 hover:bg-slate-700 text-white text-xs font-semibold transition">
+              خروجی CSV / اکسل
+            </button>
+            <button onclick="exportJSON()" class="py-2.5 px-3 rounded-xl bg-slate-700/80 hover:bg-slate-700 text-white text-xs font-semibold transition">
+              دانلود بکاپ JSON
+            </button>
+          </div>
+          <label class="block w-full text-center py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-dashed border-slate-600 text-xs font-semibold cursor-pointer transition">
+            بازیابی از فایل بکاپ JSON
+            <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+          </label>
+        </div>
+      </section>
+    </main>
+
+    <!-- نوار ناوبری پایین (شبیه اپ موبایل) -->
+    <nav class="fixed bottom-0 left-0 right-0 z-40 bg-[#0f172a]/95 backdrop-blur-lg border-t border-slate-800 pb-safe">
+      <div class="max-w-lg mx-auto grid grid-cols-4 px-2 pt-2">
+        <button onclick="switchTab('today')" data-tab="today" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-2xl text-sky-400 transition">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="text-[11px] font-bold">امروز</span>
+        </button>
+
+        <button onclick="switchTab('goals')" data-tab="goals" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-2xl text-slate-400 transition">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+          <span class="text-[11px] font-semibold">اهداف سال</span>
+        </button>
+
+        <button onclick="switchTab('charts')" data-tab="charts" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-2xl text-slate-400 transition">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6a7.5 7.5 0 107.5 7.5h-7.5V6z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0013.5 3v7.5z" />
+          </svg>
+          <span class="text-[11px] font-semibold">نمودارها</span>
+        </button>
+
+        <button onclick="switchTab('settings')" data-tab="settings" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-2xl text-slate-400 transition">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span class="text-[11px] font-semibold">تنظیمات</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== مودال افزودن کار جدید ==================== -->
+  <div id="taskModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#1e293b] w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 border-t sm:border border-slate-700 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">افزودن کار جدید</h3>
+        <button onclick="closeTaskModal()" class="text-slate-400 hover:text-white p-1">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">عنوان کار</label>
+          <input id="taskTitleInput" type="text" placeholder="مثلاً: ۴۵ دقیقه مطالعه جاوا" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">مرتبط با هدف سالانه</label>
+            <select id="taskGoalSelect" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-sky-500">
+              <!-- داینامیک -->
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">اولویت</label>
+            <select id="taskPrioritySelect" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-sky-500">
+              <option value="high">🔴 فوری</option>
+              <option value="medium" selected>🟡 مهم</option>
+              <option value="low">🟢 عادی</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">ساعت انجام / یادآوری (اختیاری)</label>
+          <input id="taskTimeInput" type="time" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+        </div>
+      </div>
+
+      <button onclick="saveNewTask()" class="w-full py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-bold text-sm transition shadow-lg shadow-sky-500/20">
+        ثبت کار
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== مودال افزودن / ویرایش هدف سالانه ==================== -->
+  <div id="goalModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#1e293b] w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 border-t sm:border border-slate-700 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="goalModalTitle" class="text-base font-bold text-white">هدف سالانه جدید</h3>
+        <button onclick="closeGoalModal()" class="text-slate-400 hover:text-white p-1">✕</button>
+      </div>
+
+      <input type="hidden" id="goalEditId" />
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">عنوان هدف</label>
+          <input id="goalTitleInput" type="text" placeholder="مثلاً: مطالعه کتاب" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">مقدار فعلی</label>
+            <input id="goalCurrentInput" type="number" min="0" value="0" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">تارگت سال</label>
+            <input id="goalTargetInput" type="number" min="1" value="100" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">واحد</label>
+            <input id="goalUnitInput" type="text" placeholder="جلسه" value="جلسه" class="w-full bg-[#0f172a] border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-300 mb-1.5">رنگ شاخص</label>
+          <div id="colorPicker" class="flex items-center gap-2.5">
+            <!-- دکمه‌های رنگ -->
+          </div>
+        </div>
+      </div>
+
+      <button onclick="saveGoal()" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20">
+        ذخیره هدف
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== مودال تایید حذف ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#1e293b] w-full max-w-xs rounded-3xl p-5 border border-slate-700 space-y-4 text-center">
+      <p id="confirmMessage" class="text-sm font-semibold text-white">آیا از حذف این مورد مطمئن هستید؟</p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="closeConfirmModal()" class="py-2.5 rounded-xl bg-slate-700 text-slate-200 text-xs font-bold">انصراف</button>
+        <button id="confirmYesBtn" class="py-2.5 rounded-xl bg-rose-500 text-white text-xs font-bold">بله، حذف کن</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- توست پیام‌ها -->
+  <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-2xl bg-slate-800 border border-slate-600 text-white text-xs font-semibold shadow-2xl transition-all"></div>
+
+  <script>
+    // =========================================================================
+    // تنظیمات اولیه و داده‌های پیش‌فرض
+    // =========================================================================
+    const STORAGE_KEY = 'masireman_pwa_v1';
+
+    const GOAL_COLORS = [
+      { id: 'sky', hex: '#38bdf8', bg: 'bg-sky-500', text: 'text-sky-400', badge: 'bg-sky-500/15 text-sky-300 border-sky-500/25' },
+      { id: 'emerald', hex: '#34d399', bg: 'bg-emerald-500', text: 'text-emerald-400', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25' },
+      { id: 'amber', hex: '#fbbf24', bg: 'bg-amber-500', text: 'text-amber-400', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/25' },
+      { id: 'violet', hex: '#a78bfa', bg: 'bg-violet-500', text: 'text-violet-400', badge: 'bg-violet-500/15 text-violet-300 border-violet-500/25' },
+      { id: 'rose', hex: '#fb7185', bg: 'bg-rose-500', text: 'text-rose-400', badge: 'bg-rose-500/15 text-rose-300 border-rose-500/25' },
+      { id: 'cyan', hex: '#22d3ee', bg: 'bg-cyan-500', text: 'text-cyan-400', badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/25' },
+    ];
+
+    const PRIORITY_META = {
+      high: { label: 'فوری', order: 0, badge: 'bg-rose-500/15 text-rose-400 border-rose-500/30' },
+      medium: { label: 'مهم', order: 1, badge: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
+      low: { label: 'عادی', order: 2, badge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' },
+    };
+
+    const DEFAULT_STATE = {
+      goals: [
+        { id: 'g_eng', title: 'زبان انگلیسی', current: 12, target: 300, unit: 'جلسه', color: 'sky' },
+        { id: 'g_gym', title: 'باشگاه و ورزش', current: 20, target: 180, unit: 'جلسه', color: 'emerald' },
+        { id: 'g_java', title: 'جاوا و بک‌اند', current: 8, target: 240, unit: 'ساعت', color: 'amber' },
+        { id: 'g_biz', title: 'کار روی بیزینس', current: 5, target: 100, unit: 'گام', color: 'violet' },
+        { id: 'g_camp', title: 'کمپ آخر هفته', current: 2, target: 24, unit: 'سفر', color: 'rose' },
+      ],
+      tasks: [
+        { id: 't_1', title: '۳۰ دقیقه تمرین مکالمه و واژگان انگلیسی', goalId: 'g_eng', priority: 'high', time: '09:00', done: false },
+        { id: 't_2', title: 'تمرین Spring Boot و طراحی API', goalId: 'g_java', priority: 'high', time: '14:00', done: false },
+        { id: 't_3', title: 'تمرین قدرتی در باشگاه', goalId: 'g_gym', priority: 'medium', time: '18:30', done: false },
+        { id: 't_4', title: 'بررسی نقشه راه و کارهای بیزینس', goalId: 'g_biz', priority: 'medium', time: '21:00', done: false },
+        { id: 't_5', title: 'چک کردن وسایل کمپ آخر هفته', goalId: 'g_camp', priority: 'low', time: '', done: false },
+      ],
+      activityLog: {}, // { 'YYYY-MM-DD': count }
+      settings: {
+        reminderEnabled: false,
+        reminderTime: '20:00',
+        lastRemindedDate: '',
+        sheetUrl: '',
+      },
+    };
+
+    let state = loadState();
+    let activeTab = 'today';
+    let filterPriority = 'all';
+    let filterGoal = 'all';
+    let selectedGoalColor = 'sky';
+    let chartInstances = {};
+
+    // =========================================================================
+    // توابع کمکی تاریخ و ذخیره‌سازی
+    // =========================================================================
+    function getTodayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function toPersianDigits(num) {
+      return String(num).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          goals: Array.isArray(parsed.goals) ? parsed.goals : DEFAULT_STATE.goals,
+          tasks: Array.isArray(parsed.tasks) ? parsed.tasks : DEFAULT_STATE.tasks,
+          activityLog: parsed.activityLog || {},
+          settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
+        };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('خطا در ذخیره محلی داده‌ها');
+      }
+    }
+
+    function getColorMeta(colorId) {
+      return GOAL_COLORS.find((c) => c.id === colorId) || GOAL_COLORS[0];
+    }
+
+    function getDaysLeftInYear() {
+      const now = new Date();
+      const endOfYear = new Date(now.getFullYear(), 11, 31, 23, 59, 59);
+      const diff = Math.max(1, Math.ceil((endOfYear - now) / (1000 * 60 * 60 * 24)));
+      return diff;
+    }
+
+    // =========================================================================
+    // مدیریت تب‌ها و هدر
+    // =========================================================================
+    const TAB_TITLES = {
+      today: 'برنامه امروز',
+      goals: 'اهداف و تارگت‌های سال',
+      charts: 'نمودارهای پیشرفت',
+      settings: 'تنظیمات و گوگل شیت',
+    };
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      document.querySelectorAll('.tab-section').forEach((sec) => sec.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.getElementById('headerTitle').textContent = TAB_TITLES[tabName];
+      document.getElementById('quickAddBtn').classList.toggle('hidden', tabName !== 'today');
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const isCurrent = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-sky-400', isCurrent);
+        btn.classList.toggle('text-slate-400', !isCurrent);
+      });
+
+      if (tabName === 'charts') {
+        renderCharts();
+      } else if (tabName === 'goals') {
+        renderGoals();
+      } else if (tabName === 'today') {
+        renderToday();
+      } else if (tabName === 'settings') {
+        renderSettings();
+      }
+    }
+
+    // =========================================================================
+    // تب ۱: کارهای روزانه (امروز)
+    // =========================================================================
+    function setPriorityFilter(p) {
+      filterPriority = p;
+      document.querySelectorAll('.pfilter-btn').forEach((btn) => {
+        const active = btn.dataset.pfilter === p;
+        btn.className = active
+          ? 'pfilter-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-slate-950 transition'
+          : 'pfilter-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#1e293b] text-slate-300 border border-slate-700/70 transition';
+      });
+      renderTasksList();
+    }
+
+    function setGoalFilter(gId) {
+      filterGoal = gId;
+      renderGoalFilterChips();
+      renderTasksList();
+    }
+
+    function renderGoalFilterChips() {
+      const container = document.getElementById('goalFilterChips');
+      const chips = [
+        `<button onclick="setGoalFilter('all')" class="shrink-0 px-3 py-1 rounded-xl text-[11px] font-semibold transition ${
+          filterGoal === 'all' ? 'bg-slate-200 text-slate-900' : 'bg-[#1e293b] text-slate-400 border border-slate-800'
+        }">همه اهداف</button>`,
+        ...state.goals.map((g) => {
+          const active = filterGoal === g.id;
+          return `<button onclick="setGoalFilter('${g.id}')" class="shrink-0 px-3 py-1 rounded-xl text-[11px] font-semibold transition ${
+            active ? 'bg-slate-200 text-slate-900' : 'bg-[#1e293b] text-slate-400 border border-slate-800'
+          }">${g.title}</button>`;
+        }),
+      ];
+      container.innerHTML = chips.join('');
+    }
+
+    function renderTodaySummary() {
+      const total = state.tasks.length;
+      const done = state.tasks.filter((t) => t.done).length;
+      const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+
+      document.getElementById('todaySummaryText').textContent = `${toPersianDigits(done)} از ${toPersianDigits(total)} کار انجام شده`;
+      document.getElementById('todayPercent').textContent = `${toPersianDigits(pct)}٪`;
+
+      const circumference = 2 * Math.PI * 26;
+      const offset = circumference - (pct / 100) * circumference;
+      const ring = document.getElementById('todayRing');
+      ring.style.strokeDashoffset = offset;
+      ring.style.stroke = pct === 100 && total > 0 ? '#22c55e' : '#38bdf8';
+
+      const msg =
+        total === 0
+          ? 'هنوز کاری برای امروز ثبت نکردی. با دکمه + شروع کن!'
+          : pct === 100
+          ? 'عالیه! تمام کارهای امروزت رو با موفقیت انجام دادی 🎉'
+          : 'قدم‌های کوچک امروز، تارگت‌های آخر سالت رو می‌سازه.';
+      document.getElementById('todayMotivation').textContent = msg;
+    }
+
+    function renderTasksList() {
+      const container = document.getElementById('tasksList');
+      let list = [...state.tasks];
+
+      if (filterPriority !== 'all') {
+        list = list.filter((t) => t.priority === filterPriority);
+      }
+      if (filterGoal !== 'all') {
+        list = list.filter((t) => t.goalId === filterGoal);
+      }
+
+      // مرتب‌سازی خودکار: انجام‌نشده‌ها اول، سپس بر اساس اولویت
+      list.sort((a, b) => {
+        if (a.done !== b.done) return Number(a.done) - Number(b.done);
+        return (PRIORITY_META[a.priority]?.order ?? 2) - (PRIORITY_META[b.priority]?.order ?? 2);
+      });
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="bg-[#1e293b]/60 border border-dashed border-slate-700 rounded-3xl p-8 text-center">
+            <p class="text-sm text-slate-400">کاری با این فیلتر پیدا نشد.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = list
+        .map((task) => {
+          const goal = state.goals.find((g) => g.id === task.goalId);
+          const pMeta = PRIORITY_META[task.priority] || PRIORITY_META.medium;
+          const cMeta = goal ? getColorMeta(goal.color) : GOAL_COLORS[0];
+
+          return `
+            <div class="bg-[#1e293b] rounded-2xl p-3.5 border ${task.done ? 'border-slate-800 opacity-65' : 'border-slate-700/70'} flex items-start gap-3 transition">
+              <button onclick="toggleTask('${task.id}')" aria-label="تغییر وضعیت کار" class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${
+                task.done ? 'bg-emerald-500 border-emerald-500 text-slate-950 animate-pop' : 'border-slate-500 hover:border-sky-400'
+              }">
+                ${task.done ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>' : ''}
+              </button>
+
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-semibold leading-snug ${task.done ? 'line-through text-slate-400' : 'text-white'}">${escapeHtml(task.title)}</p>
+                <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                  <span class="text-[10px] px-2 py-0.5 rounded-lg border font-semibold ${pMeta.badge}">${pMeta.label}</span>
+                  ${goal ? `<span class="text-[10px] px-2 py-0.5 rounded-lg border font-medium ${cMeta.badge}">${escapeHtml(goal.title)}</span>` : ''}
+                  ${task.time ? `<span class="text-[10px] px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300">🕒 ${toPersianDigits(task.time)}</span>` : ''}
+                </div>
+              </div>
+
+              <button onclick="confirmDeleteTask('${task.id}')" aria-label="حذف کار" class="p-1.5 text-slate-500 hover:text-rose-400 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                </svg>
+              </button>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderToday() {
+      renderTodaySummary();
+      renderGoalFilterChips();
+      renderTasksList();
+    }
+
+    function toggleTask(taskId) {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      task.done = !task.done;
+
+      // به‌روزرسانی خودکار تارگت سالانه مرتبط
+      const goal = state.goals.find((g) => g.id === task.goalId);
+      if (goal) {
+        goal.current = Math.max(0, Math.min(goal.target, goal.current + (task.done ? 1 : -1)));
+      }
+
+      // ثبت در تاریخچه فعالیت ۷ روزه
+      const todayKey = getTodayISO();
+      const prevCount = state.activityLog[todayKey] || 0;
+      state.activityLog[todayKey] = Math.max(0, prevCount + (task.done ? 1 : -1));
+
+      saveState();
+      renderToday();
+      if (task.done && goal) {
+        showToast(`آفرین! ۱ ${goal.unit} به «${goal.title}» اضافه شد.`);
+      }
+    }
+
+    function openTaskModal() {
+      const select = document.getElementById('taskGoalSelect');
+      select.innerHTML =
+        `<option value="">بدون هدف مشخص</option>` +
+        state.goals.map((g) => `<option value="${g.id}">${escapeHtml(g.title)}</option>`).join('');
+      document.getElementById('taskTitleInput').value = '';
+      document.getElementById('taskTimeInput').value = '';
+      document.getElementById('taskPrioritySelect').value = 'medium';
+      document.getElementById('taskModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('taskTitleInput').focus(), 100);
+    }
+
+    function closeTaskModal() {
+      document.getElementById('taskModal').classList.add('hidden');
+    }
+
+    function saveNewTask() {
+      const title = document.getElementById('taskTitleInput').value.trim();
+      if (!title) {
+        showToast('لطفاً عنوان کار را وارد کن');
+        return;
+      }
+      const goalId = document.getElementById('taskGoalSelect').value;
+      const priority = document.getElementById('taskPrioritySelect').value;
+      const time = document.getElementById('taskTimeInput').value;
+
+      state.tasks.unshift({
+        id: 't_' + Date.now(),
+        title,
+        goalId,
+        priority,
+        time,
+        done: false,
+      });
+
+      saveState();
+      closeTaskModal();
+      renderToday();
+      showToast('کار جدید با موفقیت ثبت شد');
+    }
+
+    function confirmDeleteTask(taskId) {
+      openConfirmModal('این کار از لیست امروز حذف شود؟', () => {
+        state.tasks = state.tasks.filter((t) => t.id !== taskId);
+        saveState();
+        renderToday();
+        showToast('کار حذف شد');
+      });
+    }
+
+    // =========================================================================
+    // تب ۲: اهداف و تارگت‌های سالانه
+    // =========================================================================
+    function renderGoals() {
+      const daysLeft = getDaysLeftInYear();
+      const weeksLeft = Math.max(1, Math.ceil(daysLeft / 7));
+      document.getElementById('daysLeftText').textContent = `${toPersianDigits(daysLeft)} روز (${toPersianDigits(weeksLeft)} هفته) تا پایان سال میلادی باقی مانده`;
+
+      const container = document.getElementById('goalsList');
+      if (state.goals.length === 0) {
+        container.innerHTML = `<div class="bg-[#1e293b]/60 border border-dashed border-slate-700 rounded-3xl p-8 text-center text-sm text-slate-400">هنوز هدفی ثبت نکردی.</div>`;
+        return;
+      }
+
+      container.innerHTML = state.goals
+        .map((g) => {
+          const pct = Math.min(100, Math.round((g.current / Math.max(1, g.target)) * 100));
+          const remaining = Math.max(0, g.target - g.current);
+          const perWeek = (remaining / weeksLeft).toFixed(1);
+          const cMeta = getColorMeta(g.color);
+
+          return `
+            <div class="bg-[#1e293b] rounded-3xl p-4 border border-slate-700/60 space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-white">${escapeHtml(g.title)}</h3>
+                  <p class="text-xs text-slate-400 mt-0.5">
+                    ${toPersianDigits(g.current)} از ${toPersianDigits(g.target)} ${escapeHtml(g.unit)}
+                    <span class="mx-1 text-slate-600">•</span>
+                    <span class="${cMeta.text} font-bold">${toPersianDigits(pct)}٪</span>
+                  </p>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button onclick="adjustGoal('${g.id}', -1)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm flex items-center justify-center transition">-</button>
+                  <button onclick="adjustGoal('${g.id}', 1)" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 font-bold text-sm flex items-center justify-center transition">+</button>
+                  <button onclick="openGoalModal('${g.id}')" aria-label="ویرایش" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-400 flex items-center justify-center transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z"/></svg>
+                  </button>
+                  <button onclick="confirmDeleteGoal('${g.id}')" aria-label="حذف" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-rose-400 flex items-center justify-center transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- نوار پیشرفت -->
+              <div class="h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full ${cMeta.bg} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+              </div>
+
+              <div class="flex items-center justify-between text-[11px] text-slate-400">
+                <span>باقیمانده: ${toPersianDigits(remaining)} ${escapeHtml(g.unit)}</span>
+                <span>سرعت مورد نیاز: ${remaining === 0 ? 'تکمیل شده 🎉' : `${toPersianDigits(perWeek)} ${escapeHtml(g.unit)} در هفته`}</span>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function adjustGoal(goalId, delta) {
+      const g = state.goals.find((item) => item.id === goalId);
+      if (!g) return;
+      g.current = Math.max(0, Math.min(g.target, g.current + delta));
+      saveState();
+      renderGoals();
+    }
+
+    function renderColorPicker() {
+      const container = document.getElementById('colorPicker');
+      container.innerHTML = GOAL_COLORS.map((c) => {
+        const active = selectedGoalColor === c.id;
+        return `<button type="button" onclick="selectGoalColor('${c.id}')" class="w-8 h-8 rounded-full ${c.bg} transition ${
+          active ? 'ring-2 ring-white ring-offset-2 ring-offset-[#1e293b] scale-110' : 'opacity-70 hover:opacity-100'
+        }"></button>`;
+      }).join('');
+    }
+
+    function selectGoalColor(colorId) {
+      selectedGoalColor = colorId;
+      renderColorPicker();
+    }
+
+    function openGoalModal(editId = '') {
+      const g = editId ? state.goals.find((item) => item.id === editId) : null;
+      document.getElementById('goalModalTitle').textContent = g ? 'ویرایش هدف سالانه' : 'هدف سالانه جدید';
+      document.getElementById('goalEditId').value = g ? g.id : '';
+      document.getElementById('goalTitleInput').value = g ? g.title : '';
+      document.getElementById('goalCurrentInput').value = g ? g.current : 0;
+      document.getElementById('goalTargetInput').value = g ? g.target : 100;
+      document.getElementById('goalUnitInput').value = g ? g.unit : 'جلسه';
+      selectedGoalColor = g ? g.color : 'sky';
+      renderColorPicker();
+      document.getElementById('goalModal').classList.remove('hidden');
+    }
+
+    function closeGoalModal() {
+      document.getElementById('goalModal').classList.add('hidden');
+    }
+
+    function saveGoal() {
+      const editId = document.getElementById('goalEditId').value;
+      const title = document.getElementById('goalTitleInput').value.trim();
+      const current = Math.max(0, parseInt(document.getElementById('goalCurrentInput').value, 10) || 0);
+      const target = Math.max(1, parseInt(document.getElementById('goalTargetInput').value, 10) || 1);
+      const unit = document.getElementById('goalUnitInput').value.trim() || 'مورد';
+
+      if (!title) {
+        showToast('عنوان هدف را وارد کن');
+        return;
+      }
+
+      if (editId) {
+        const g = state.goals.find((item) => item.id === editId);
+        if (g) {
+          g.title = title;
+          g.current = Math.min(target, current);
+          g.target = target;
+          g.unit = unit;
+          g.color = selectedGoalColor;
+        }
+        showToast('هدف ویرایش شد');
+      } else {
+        state.goals.push({
+          id: 'g_' + Date.now(),
+          title,
+          current: Math.min(target, current),
+          target,
+          unit,
+          color: selectedGoalColor,
+        });
+        showToast('هدف جدید اضافه شد');
+      }
+
+      saveState();
+      closeGoalModal();
+      renderGoals();
+    }
+
+    function confirmDeleteGoal(goalId) {
+      openConfirmModal('این هدف سالانه حذف شود؟', () => {
+        state.goals = state.goals.filter((g) => g.id !== goalId);
+        saveState();
+        renderGoals();
+        showToast('هدف حذف شد');
+      });
+    }
+
+    // =========================================================================
+    // تب ۳: نمودارها (Chart.js)
+    // =========================================================================
+    function renderCharts() {
+      Chart.defaults.color = '#94a3b8';
+      Chart.defaults.font.family = 'Vazirmatn, sans-serif';
+
+      // ۱. نمودار پیشرفت کلی سال (Doughnut)
+      const avgPct =
+        state.goals.length === 0
+          ? 0
+          : Math.round(
+              (state.goals.reduce((acc, g) => acc + Math.min(1, g.current / Math.max(1, g.target)), 0) /
+                state.goals.length) *
+                100
+            );
+      document.getElementById('overallChartPct').textContent = `${toPersianDigits(avgPct)}٪`;
+
+      if (chartInstances.overall) chartInstances.overall.destroy();
+      chartInstances.overall = new Chart(document.getElementById('overallChart'), {
+        type: 'doughnut',
+        data: {
+          labels: ['انجام‌شده', 'باقیمانده'],
+          datasets: [
+            {
+              data: [avgPct, 100 - avgPct],
+              backgroundColor: ['#38bdf8', '#334155'],
+              borderWidth: 0,
+              borderRadius: 8,
+            },
+          ],
+        },
+        options: {
+          cutout: '76%',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+        },
+      });
+
+      // ۲. نمودار میله‌ای افقی مقایسه اهداف
+      if (chartInstances.goalsBar) chartInstances.goalsBar.destroy();
+      chartInstances.goalsBar = new Chart(document.getElementById('goalsBarChart'), {
+        type: 'bar',
+        data: {
+          labels: state.goals.map((g) => g.title),
+          datasets: [
+            {
+              label: 'درصد پیشرفت',
+              data: state.goals.map((g) => Math.min(100, Math.round((g.current / Math.max(1, g.target)) * 100))),
+              backgroundColor: state.goals.map((g) => getColorMeta(g.color).hex),
+              borderRadius: 8,
+              barThickness: 18,
+            },
+          ],
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { max: 100, grid: { color: '#33415555' } },
+            y: { grid: { display: false } },
+          },
+          plugins: { legend: { display: false } },
+        },
+      });
+
+      // ۳. نمودار فعالیت ۷ روز اخیر
+      const labels = [];
+      const counts = [];
+      const dayFormatter = new Intl.DateTimeFormat('fa-IR', { weekday: 'short' });
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        labels.push(dayFormatter.format(d));
+        counts.push(state.activityLog[key] || 0);
+      }
+
+      if (chartInstances.weekly) chartInstances.weekly.destroy();
+      chartInstances.weekly = new Chart(document.getElementById('weeklyChart'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'کار انجام‌شده',
+              data: counts,
+              backgroundColor: '#34d399',
+              borderRadius: 8,
+              barThickness: 20,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#33415555' } },
+            x: { grid: { display: false } },
+          },
+          plugins: { legend: { display: false } },
+        },
+      });
+    }
+
+    // =========================================================================
+    // تب ۴: تنظیمات، یادآوری روزانه و همگام‌سازی گوگل شیت
+    // =========================================================================
+    function renderSettings() {
+      document.getElementById('reminderEnabled').checked = !!state.settings.reminderEnabled;
+      document.getElementById('reminderTime').value = state.settings.reminderTime || '20:00';
+      document.getElementById('sheetUrlInput').value = state.settings.sheetUrl || '';
+      updateSyncBadge();
+      updateNotifStatusText();
+    }
+
+    function updateSyncBadge() {
+      const badge = document.getElementById('syncBadge');
+      badge.classList.toggle('hidden', !state.settings.sheetUrl);
+    }
+
+    function updateNotifStatusText() {
+      const el = document.getElementById('notifStatus');
+      if (!('Notification' in window)) {
+        el.textContent = 'مرورگر شما از نوتیفیکیشن پشتیبانی نمی‌کند.';
+      } else if (Notification.permission === 'granted') {
+        el.textContent = 'وضعیت مجوز نوتیفیکیشن: فعال ✅';
+      } else if (Notification.permission === 'denied') {
+        el.textContent = 'مجوز نوتیفیکیشن مسدود شده؛ از تنظیمات مرورگر فعال کن.';
+      } else {
+        el.textContent = 'برای دریافت یادآور، روی دکمه فعال‌سازی مجوز کلیک کن.';
+      }
+    }
+
+    function saveReminderSettings() {
+      state.settings.reminderEnabled = document.getElementById('reminderEnabled').checked;
+      state.settings.reminderTime = document.getElementById('reminderTime').value || '20:00';
+      saveState();
+      showToast('تنظیمات یادآوری ذخیره شد');
+    }
+
+    async function requestNotificationPermission() {
+      if (!('Notification' in window)) {
+        showToast('مرورگر از نوتیفیکیشن پشتیبانی نمی‌کند');
+        return;
+      }
+      const res = await Notification.requestPermission();
+      updateNotifStatusText();
+      if (res === 'granted') {
+        showToast('مجوز نوتیفیکیشن فعال شد!');
+      }
+    }
+
+    function sendTestNotification() {
+      if (!('Notification' in window) || Notification.permission !== 'granted') {
+        showToast('ابتدا مجوز نوتیفیکیشن را فعال کن');
+        return;
+      }
+      const pending = state.tasks.filter((t) => !t.done).length;
+      new Notification('یادآور مسیر من 🔔', {
+        body: pending > 0 ? `امروز ${toPersianDigits(pending)} کار باقیمانده داری. بزن بریم!` : 'همه کارهای امروزت انجام شده، دمت گرم!',
+      });
+    }
+
+    // بررسی دوره‌ای زمان یادآوری وقتی اپ باز است
+    setInterval(() => {
+      if (!state.settings.reminderEnabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+      const now = new Date();
+      const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const todayKey = getTodayISO();
+
+      if (currentHHMM === state.settings.reminderTime && state.settings.lastRemindedDate !== todayKey) {
+        state.settings.lastRemindedDate = todayKey;
+        saveState();
+        sendTestNotification();
+      }
+    }, 30000);
+
+    function saveSheetUrl() {
+      state.settings.sheetUrl = document.getElementById('sheetUrlInput').value.trim();
+      saveState();
+      updateSyncBadge();
+    }
+
+    async function syncPushToSheet() {
+      const url = state.settings.sheetUrl;
+      const statusEl = document.getElementById('syncStatusText');
+      if (!url) {
+        showToast('ابتدا لینک Google Apps Script را وارد کن');
+        return;
+      }
+      statusEl.textContent = 'در حال ارسال به گوگل شیت...';
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            goals: state.goals,
+            tasks: state.tasks,
+            activityLog: state.activityLog,
+          }),
+        });
+        statusEl.textContent = 'داده‌ها با موفقیت به گوگل شیت ارسال شد ✅';
+        showToast('همگام‌سازی با گوگل شیت انجام شد');
+      } catch (err) {
+        statusEl.textContent = 'خطا در اتصال به گوگل شیت. لینک را بررسی کن.';
+        showToast('خطا در ارسال به گوگل شیت');
+      }
+    }
+
+    async function syncPullFromSheet() {
+      const url = state.settings.sheetUrl;
+      const statusEl = document.getElementById('syncStatusText');
+      if (!url) {
+        showToast('ابتدا لینک Google Apps Script را وارد کن');
+        return;
+      }
+      statusEl.textContent = 'در حال دریافت از گوگل شیت...';
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data && Array.isArray(data.goals) && Array.isArray(data.tasks)) {
+          state.goals = data.goals;
+          state.tasks = data.tasks;
+          if (data.activityLog) state.activityLog = data.activityLog;
+          saveState();
+          statusEl.textContent = 'داده‌ها با موفقیت از گوگل شیت دریافت شد ✅';
+          showToast('داده‌ها به‌روزرسانی شدند');
+        } else {
+          statusEl.textContent = 'داده‌ای در گوگل شیت یافت نشد.';
+        }
+      } catch (err) {
+        statusEl.textContent = 'خطا در دریافت داده از گوگل شیت.';
+        showToast('خطا در دریافت از گوگل شیت');
+      }
+    }
+
+    function copyAppsScript() {
+      const code = document.getElementById('appsScriptCode').textContent;
+      const textarea = document.createElement('textarea');
+      textarea.value = code;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('کد Apps Script کپی شد');
+      } catch (e) {
+        showToast('خطا در کپی کردن');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function exportCSV() {
+      // UTF-8 BOM برای نمایش درست فارسی در اکسل
+      let csv = '\uFEFFنوع,عنوان,وضعیت/فعلی,تارگت/اولویت,واحد/زمان\n';
+      state.goals.forEach((g) => {
+        csv += `هدف سالانه,"${g.title.replace(/"/g, '""')}",${g.current},${g.target},"${g.unit}"\n`;
+      });
+      state.tasks.forEach((t) => {
+        csv += `کار روزانه,"${t.title.replace(/"/g, '""')}",${t.done ? 'انجام‌شده' : 'باقیمانده'},${PRIORITY_META[t.priority]?.label || ''},"${t.time || ''}"\n`;
+      });
+      downloadFile(csv, `masireman-${getTodayISO()}.csv`, 'text/csv;charset=utf-8;');
+      showToast('فایل اکسل (CSV) دانلود شد');
+    }
+
+    function exportJSON() {
+      downloadFile(JSON.stringify(state, null, 2), `masireman-backup-${getTodayISO()}.json`, 'application/json');
+      showToast('فایل بکاپ JSON دانلود شد');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (Array.isArray(parsed.goals) && Array.isArray(parsed.tasks)) {
+            state = {
+              goals: parsed.goals,
+              tasks: parsed.tasks,
+              activityLog: parsed.activityLog || {},
+              settings: { ...state.settings, ...(parsed.settings || {}) },
+            };
+            saveState();
+            renderToday();
+            showToast('بکاپ با موفقیت بازیابی شد');
+          } else {
+            showToast('فرمت فایل بکاپ معتبر نیست');
+          }
+        } catch (err) {
+          showToast('خطا در خواندن فایل بکاپ');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function downloadFile(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // ابزارک‌های عمومی (توست، مودال تایید، امنیت متن)
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(message) {
+      const el = document.getElementById('toast');
+      el.textContent = message;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    let confirmCallback = null;
+    function openConfirmModal(msg, onConfirm) {
+      document.getElementById('confirmMessage').textContent = msg;
+      confirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirmYesBtn').addEventListener('click', () => {
+      if (confirmCallback) confirmCallback();
+      closeConfirmModal();
+    });
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // راه‌اندازی اولیه
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      // نمایش تاریخ شمسی امروز در هدر
+      try {
+        const faDate = new Intl.DateTimeFormat('fa-IR', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }).format(new Date());
+        document.getElementById('headerDate').textContent = faDate;
+      } catch (e) {
+        document.getElementById('headerDate').textContent = getTodayISO();
+      }
+
+      updateSyncBadge();
+      renderToday();
+    });
+  </script>
+</body>
+</html>
